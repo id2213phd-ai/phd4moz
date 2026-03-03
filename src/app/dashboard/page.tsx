@@ -29,6 +29,14 @@ interface Clan {
     member_count: number;
 }
 
+interface Task {
+    id: string;
+    title: string;
+    points: number;
+    estimated_minutes: number;
+    module?: string;
+}
+
 // Level thresholds and names
 const LEVELS = [
     { min: 0, max: 500, name: 'Explorador Académico' },
@@ -51,6 +59,7 @@ export default function DashboardPage() {
     const [profile, setProfile] = useState<Profile | null>(null);
     const [earnedBadges, setEarnedBadges] = useState<Badge[]>([]);
     const [clans, setClans] = useState<Clan[]>([]);
+    const [upcomingTasks, setUpcomingTasks] = useState<Task[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -96,6 +105,22 @@ export default function DashboardPage() {
                 setClans(clansWithCounts);
             }
 
+            // Load upcoming tasks (pending only, limit 3)
+            const { data: allTasks } = await supabase
+                .from('tasks')
+                .select('id, title, points, estimated_minutes');
+
+            const { data: completions } = await supabase
+                .from('task_completions')
+                .select('task_id')
+                .eq('student_id', user.id);
+
+            if (allTasks) {
+                const completedIds = new Set(completions?.map(c => c.task_id) || []);
+                const pending = allTasks.filter(t => !completedIds.has(t.id)).slice(0, 3);
+                setUpcomingTasks(pending as Task[]);
+            }
+
             setLoading(false);
         };
 
@@ -114,13 +139,6 @@ export default function DashboardPage() {
         ...b,
         earned: earnedNames.has(b.name),
     }));
-
-    // Tasks — these remain mock for now (next sprint)
-    const tasks = [
-        { title: 'Revisar Introdução da Tese', module: 'Bloco 4 · Escrita', points: 50, time: '30 min' },
-        { title: 'Check-in Semanal de Bem-Estar', module: 'Bem-Estar', points: 20, time: '5 min' },
-        { title: 'Completar Quiz de Ética', module: 'Bloco 2 · Fundamentos', points: 40, time: '15 min' },
-    ];
 
     const firstName = profile?.full_name?.split(' ')[0] || 'Utilizador';
 
@@ -193,26 +211,30 @@ export default function DashboardPage() {
                 </div>
 
                 <div className="grid-2 animate-in animate-delay-2">
-                    {/* Upcoming Tasks (still mock — next sprint) */}
+                    {/* Upcoming Tasks */}
                     <div>
                         <div className="section-header">
                             <h3>📋 Próximas Tarefas</h3>
-                            <span className="section-action">Ver todas →</span>
+                            <a href="/dashboard/tarefas" className="section-action" style={{ textDecoration: 'none' }}>Ver todas →</a>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            {tasks.map((task, i) => (
-                                <div key={i} className="glass-card task-card">
+                            {upcomingTasks.map((task) => (
+                                <div key={task.id} className="glass-card task-card">
                                     <div className="task-check"></div>
                                     <div className="task-info">
                                         <h4>{task.title}</h4>
-                                        <p>{task.module}</p>
-                                        <div className="task-meta">
+                                        <div className="task-meta" style={{ marginTop: '4px' }}>
                                             <span className="task-points">⭐ {task.points} XP</span>
-                                            <span className="task-time">⏱ {task.time}</span>
+                                            <span className="task-time">⏱ {task.estimated_minutes} min</span>
                                         </div>
                                     </div>
                                 </div>
                             ))}
+                            {upcomingTasks.length === 0 && (
+                                <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                                    Nenhuma tarefa pendente! Bom trabalho. ✨
+                                </div>
+                            )}
                         </div>
                     </div>
 

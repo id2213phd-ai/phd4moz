@@ -1,15 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { useRouter } from 'next/navigation';
 
-const checkinHistory = [
-    { date: '28 Fev', emoji: '😊', score: 8, note: 'Boa semana, terminei um rascunho!' },
-    { date: '21 Fev', emoji: '😐', score: 6, note: 'Semana normal, algum stress com prazos.' },
-    { date: '14 Fev', emoji: '😓', score: 4, note: 'Muita pressão, dificuldade a dormir.' },
-    { date: '7 Fev', emoji: '😊', score: 8, note: 'Reunião produtiva com orientador.' },
-    { date: '31 Jan', emoji: '😄', score: 9, note: 'Excelente semana, publiquei poster!' },
-    { date: '24 Jan', emoji: '😊', score: 7, note: 'Bom progresso na escrita.' },
-];
+interface Checkin {
+    id: string;
+    created_at: string;
+    score: number;
+    emoji: string | null;
+    note: string | null;
+}
 
 const emojis = [
     { emoji: '😢', label: 'Muito Mal', value: 2 },
@@ -27,15 +28,104 @@ const resources = [
 ];
 
 export default function BemEstarPage() {
+    const router = useRouter();
     const [selectedEmoji, setSelectedEmoji] = useState<number | null>(null);
     const [note, setNote] = useState('');
     const [submitted, setSubmitted] = useState(false);
+    const [loading, setLoading] = useState(false);
 
-    const handleSubmit = () => {
-        if (selectedEmoji !== null) {
-            setSubmitted(true);
+    // DB state
+    const [history, setHistory] = useState<Checkin[]>([]);
+    const [currentScore, setCurrentScore] = useState<number | null>(null);
+    const [fetchingData, setFetchingData] = useState(true);
+
+    useEffect(() => {
+        const loadHistory = async () => {
+            const supabase = createClient();
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
+
+            // Load profile score
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('wellbeing_score')
+                .eq('id', user.id)
+                .single();
+
+            if (profile?.wellbeing_score) {
+                setCurrentScore(profile.wellbeing_score);
+            }
+
+            // Load check-in history
+            const { data: checkins } = await supabase
+                .from('wellbeing_checkins')
+                .select('id, created_at, score, emoji, note')
+                .eq('student_id', user.id)
+                .order('created_at', { ascending: false })
+                .limit(10);
+
+            if (checkins) {
+                setHistory(checkins);
+            }
+
+            setFetchingData(false);
+        };
+
+        loadHistory();
+    }, []);
+
+    const handleSubmit = async () => {
+        if (selectedEmoji === null) return;
+
+        setLoading(true);
+        const emojiData = emojis[selectedEmoji];
+
+        try {
+            const res = await fetch('/api/ai/checkin', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    score: emojiData.value,
+                    emoji: emojiData.emoji,
+                    note: note.trim()
+                }),
+            });
+
+            if (res.ok) {
+                setSubmitted(true);
+                // Refresh data to show new checkin
+                router.refresh();
+
+                // Optimistically update history
+                const newCheckin: Checkin = {
+                    id: `temp-${Date.now()}`,
+                    created_at: new Date().toISOString(),
+                    score: emojiData.value,
+                    emoji: emojiData.emoji,
+                    note: note.trim() || null
+                };
+                setHistory(prev => [newCheckin, ...prev]);
+                setCurrentScore(emojiData.value);
+            }
+        } catch (error) {
+            console.error('Error submitting check-in', error);
+        } finally {
+            setLoading(false);
         }
     };
+
+    const formatDate = (isoString: string) => {
+        const date = new Date(isoString);
+        return date.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+    };
+
+    if (fetchingData) {
+        return (
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh' }}>
+                <div className="spinner"></div>
+            </div>
+        );
+    }
 
     return (
         <>
@@ -44,7 +134,9 @@ export default function BemEstarPage() {
                     <h1>💚 Bem-Estar</h1>
                     <p className="subtitle">O seu bem-estar é essencial para o sucesso académico.</p>
                 </div>
-                <span className="badge badge-success">Índice: 8.2/10</span>
+                {currentScore !== null && (
+                    <span className="badge badge-success">Índice: {currentScore}/10</span>
+                )}
             </div>
 
             <div className="page-body">
@@ -64,6 +156,7 @@ export default function BemEstarPage() {
                                         className={`emoji-option ${selectedEmoji === i ? 'selected' : ''}`}
                                         onClick={() => setSelectedEmoji(i)}
                                         title={e.label}
+                                        disabled={loading}
                                     >
                                         {e.emoji}
                                     </button>
@@ -84,6 +177,7 @@ export default function BemEstarPage() {
                                     onChange={(e) => setNote(e.target.value)}
                                     rows={3}
                                     style={{ minHeight: '80px' }}
+                                    disabled={loading}
                                 ></textarea>
                             </div>
 
@@ -91,9 +185,9 @@ export default function BemEstarPage() {
                                 className="btn btn-primary"
                                 style={{ width: '100%' }}
                                 onClick={handleSubmit}
-                                disabled={selectedEmoji === null}
+                                disabled={selectedEmoji === null || loading}
                             >
-                                Enviar Check-in (+20 XP) ⭐
+                                {loading ? <span className="spinner" style={{ width: 20, height: 20, borderWidth: 2 }}></span> : 'Enviar Check-in (+20 XP) ⭐'}
                             </button>
                         </>
                     ) : (
@@ -112,12 +206,12 @@ export default function BemEstarPage() {
                             <h3>📊 Histórico</h3>
                         </div>
                         <div className="glass-card" style={{ padding: '0', overflow: 'hidden' }}>
-                            {checkinHistory.map((item, i) => (
-                                <div key={i} className="alert-row">
-                                    <span style={{ fontSize: '24px' }}>{item.emoji}</span>
+                            {history.length > 0 ? history.map((item) => (
+                                <div key={item.id} className="alert-row">
+                                    <span style={{ fontSize: '24px' }}>{item.emoji || '📅'}</span>
                                     <div className="alert-info">
-                                        <h4>{item.date} · {item.score}/10</h4>
-                                        <p>{item.note}</p>
+                                        <h4>{formatDate(item.created_at)} · {item.score}/10</h4>
+                                        <p>{item.note || 'Sem nota.'}</p>
                                     </div>
                                     <div className="progress-bar" style={{ width: '60px', height: '6px' }}>
                                         <div className="progress-fill" style={{
@@ -126,7 +220,11 @@ export default function BemEstarPage() {
                                         }}></div>
                                     </div>
                                 </div>
-                            ))}
+                            )) : (
+                                <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                                    Ainda não fez nenhum check-in.
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -152,7 +250,7 @@ export default function BemEstarPage() {
                                 🏅 Badge &quot;Guerreiro do Bem-Estar&quot;
                             </p>
                             <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                                4/4 check-ins consecutivos — Conquistado! ✓
+                                Check-in frequente ajuda a manter o equilíbrio!
                             </p>
                         </div>
                     </div>
