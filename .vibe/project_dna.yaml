@@ -1,0 +1,139 @@
+# =============================================
+# PhD4Moz Co-Mentor Digital — Project DNA
+# Framework Vibe Code v1.0
+# Última atualização: 2026-03-03
+# =============================================
+
+project_name: "PhD4Moz — Co-Mentor Digital"
+domain: "EdTech / PhD Mentoring / Health Research (Moçambique)"
+description: >
+  Plataforma de mentoria digital gamificada para doutorandos em saúde pública
+  do INS Moçambique, alinhada com padrões ORPHEUS. Combina IA generativa (OpenAI),
+  gamificação (XP, Clãs, Badges, Streaks) e monitorização de bem-estar para
+  suportar a jornada de escrita científica e investigação.
+
+phase: "mvp-experiment"  # Preparação para experimento com utilizadores reais
+
+# =============================================
+# STACK TECNOLÓGICA
+# =============================================
+stack:
+  frontend: "Next.js 16.1.6 + React 19 + TypeScript 5"
+  styling: "Vanilla CSS (globals.css) — glassmorphism, dark theme, micro-animations"
+  backend: "Next.js API Routes (App Router)"
+  database: "Supabase (PostgreSQL) + Row Level Security"
+  ai: "OpenAI API (GPT) — chat completions, system prompts especializados"
+  notifications: "Twilio (WhatsApp Sandbox) + Nodemailer (Gmail SMTP)"
+  auth: "Supabase Auth (mock atual, planning real auth)"
+  infra: "Local dev → Vercel (planned)"
+
+# =============================================
+# ARQUITECTURA
+# =============================================
+architecture: "Client-Server (Next.js App Router)"
+patterns:
+  - "App Router (src/app/) com layouts aninhados"
+  - "Server Components + 'use client' onde necessário"
+  - "API Routes em /api/ para backend logic"
+  - "Supabase client via @supabase/ssr"
+  - "Vanilla CSS com design tokens em globals.css"
+
+# =============================================
+# ESTRUTURA DE MÓDULOS DO CURSO
+# =============================================
+course_modules:
+  - "M1: Diagnóstico e Contrato Pedagógico (2h sync)"
+  - "M2: Fundamentos da Escrita Científica em Saúde (8h async)"
+  - "M3: Estratégias de Busca e Revisão da Literatura (2h sync + 8h async)"
+  - "M4: Escrita de Secções da Tese/Artigo (4h sync + 12h async)"
+  - "M5: Comunicação Multimodal e Carreira (2h sync + 2h async)"
+
+# =============================================
+# MODELO PEDAGÓGICO (AHOC)
+# =============================================
+pedagogical_model: "AHOC — Aprendizagem Híbrida Orientada pela Confiança"
+pedagogical_pillars:
+  confidence_first:
+    description: "Priorizar a confiança do doutorando antes da avaliação formal"
+    inspiration: "Preply (tutoria 1-on-1, redução do filtro afetivo)"
+    implementation: "IA como tutor contextual com scaffolding progressivo"
+  behavioral_engagement:
+    description: "Gamificação para criar hábitos de estudo consistentes"
+    inspiration: "Duolingo (streaks, ligas, economia virtual)"
+    implementation: "XP, Clãs Científicos, Badges, Streaks diários"
+  curricular_structure:
+    description: "Organização hierárquica clara com progresso mensurável"
+    inspiration: "StudentHub (hierarquia modular, progress bars)"
+    implementation: "5 módulos → tarefas → micro-atividades com pontos"
+
+# =============================================
+# GAMIFICAÇÃO
+# =============================================
+gamification:
+  xp_system: "Pontos por tarefa, check-in, interação com mentor"
+  levels:
+    - "Nível 1: Explorador Académico"
+    - "Nível 2: Investigador Iniciante"
+    - "Nível 3: Pesquisador Atento"
+    - "Nível 4: Investigador Dedicado"
+    - "Nível 5: Académico Exemplar"
+  clans:
+    - "Malária 🦟"
+    - "TB 🫁"
+    - "HIV 🧬"
+    - "Saúde Materna 🤱"
+  badges: 10  # categorias: integrity, communication, writing, wellbeing, peer
+  streaks: "Contagem consecutiva de dias ativos"
+
+# =============================================
+# CONVENÇÕES DE CÓDIGO
+# =============================================
+conventions:
+  naming:
+    typescript: "camelCase (vars/fns) + PascalCase (components)"
+    css: "kebab-case (classes) com prefixos semânticos (glass-card, stat-icon)"
+    files: "kebab-case para ficheiros, PascalCase para componentes"
+  comments: "Português para comentários de negócio, inglês para técnicos"
+  error_handling: "JSON padronizado: { error: string, details?: string }"
+  api_style: "REST via Next.js App Router API Routes"
+  state: "'use client' com useState/useEffect — sem estado global (por agora)"
+  tests: "Playwright E2E (planned)"
+
+# =============================================
+# INTEGRAÇÕES EXTERNAS
+# =============================================
+integrations:
+  supabase:
+    tables: 12  # profiles, clans, course_modules, tasks, task_completions, badges,
+                 # student_badges, points_log, wellbeing_checkins, conversations,
+                 # messages, meetings, notifications, micro_credentials
+    rls: true
+    realtime: "planned"
+  openai:
+    model: "GPT-4o / GPT-4o-mini"
+    use_cases:
+      - "Mentor IA contextual"
+      - "Análise de bem-estar"
+      - "Preparação de reuniões com supervisor"
+      - "Feedback em exercícios de escrita"
+  twilio:
+    channel: "WhatsApp Sandbox"
+    use_cases: ["Alertas de risco", "Lembretes de tarefas", "Nudges de streak"]
+  nodemailer:
+    channel: "Gmail SMTP"
+    use_cases: ["Alertas para mentores", "Relatórios semanais"]
+
+# =============================================
+# PÚBLICO-ALVO
+# =============================================
+target_users:
+  primary: "Doutorandos em saúde pública (INS Moçambique)"
+  secondary: "Supervisores / Mentores"
+  tertiary: "Administradores do programa PhD4Moz"
+
+# =============================================
+# META
+# =============================================
+team_level: "mixed (researcher + AI-assisted development)"
+dna_version: "2.0.0"
+last_updated: "2026-03-03"

@@ -1,66 +1,217 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+'use client';
 
-export default function Home() {
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+
+export default function LandingPage() {
+  const router = useRouter();
+  const [isLogin, setIsLogin] = useState(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [role, setRole] = useState('student');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    setSuccess('');
+
+    const supabase = createClient();
+
+    if (isLogin) {
+      // --- LOGIN ---
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (signInError) {
+        setError(signInError.message === 'Invalid login credentials'
+          ? 'Email ou password incorretos. Tente novamente.'
+          : signInError.message);
+        setLoading(false);
+        return;
+      }
+
+      // Fetch profile to route correctly
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+
+        if (profile?.role === 'admin' || profile?.role === 'mentor') {
+          router.push('/admin');
+        } else {
+          router.push('/dashboard');
+        }
+      }
+      router.refresh();
+    } else {
+      // --- REGISTER ---
+      const { error: signUpError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: name,
+            role: role,
+          },
+        },
+      });
+
+      if (signUpError) {
+        if (signUpError.message.includes('already registered')) {
+          setError('Este email já está registado. Tente fazer login.');
+        } else {
+          setError(signUpError.message);
+        }
+        setLoading(false);
+        return;
+      }
+
+      setSuccess('Conta criada com sucesso! Verifique o seu email para confirmar, ou faça login diretamente.');
+      setIsLogin(true);
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+    <div className="landing-container">
+      <div className="landing-hero animate-in">
+        <div className="landing-logo">🎓</div>
+        <h1>PhD4Moz</h1>
+        <p>
+          Co-Mentor Digital — O seu companheiro de IA para o sucesso no doutoramento.
+          Mentoria personalizada, gamificação e suporte ao bem-estar.
+        </p>
+
+        {error && (
+          <div className="glass-card" style={{
+            padding: '12px 16px',
+            background: 'rgba(244, 63, 94, 0.1)',
+            borderColor: 'rgba(244, 63, 94, 0.3)',
+            color: 'var(--rose-400)',
+            fontSize: '13px',
+            marginBottom: '8px',
+            textAlign: 'center',
+          }}>
+            ⚠️ {error}
+          </div>
+        )}
+
+        {success && (
+          <div className="glass-card" style={{
+            padding: '12px 16px',
+            background: 'rgba(16, 185, 129, 0.1)',
+            borderColor: 'rgba(16, 185, 129, 0.3)',
+            color: 'var(--emerald-400)',
+            fontSize: '13px',
+            marginBottom: '8px',
+            textAlign: 'center',
+          }}>
+            ✅ {success}
+          </div>
+        )}
+
+        <form className="landing-form" onSubmit={handleSubmit}>
+          {!isLogin && (
+            <div className="input-group">
+              <label className="input-label">Nome Completo</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="Ex: Maria da Silva"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required={!isLogin}
+              />
+            </div>
+          )}
+
+          <div className="input-group">
+            <label className="input-label">Email</label>
+            <input
+              type="email"
+              className="input-field"
+              placeholder="seu.email@exemplo.mz"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
             />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          </div>
+
+          <div className="input-group">
+            <label className="input-label">Password</label>
+            <input
+              type="password"
+              className="input-field"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={6}
+            />
+          </div>
+
+          {!isLogin && (
+            <div className="input-group">
+              <label className="input-label">Perfil</label>
+              <select
+                className="input-field"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+              >
+                <option value="student">Estudante de Doutoramento</option>
+                <option value="mentor">Mentor / Supervisor</option>
+                <option value="admin">Administrador</option>
+              </select>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-lg"
+            style={{ width: '100%', marginTop: '8px' }}
+            disabled={loading}
           >
-            Documentation
-          </a>
-        </div>
-      </main>
+            {loading ? (
+              <span className="spinner" style={{ width: 20, height: 20, borderWidth: 2 }}></span>
+            ) : isLogin ? (
+              'Entrar'
+            ) : (
+              'Criar Conta'
+            )}
+          </button>
+
+          <div className="landing-divider">ou</div>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ width: '100%' }}
+            onClick={() => {
+              setIsLogin(!isLogin);
+              setLoading(false);
+              setError('');
+              setSuccess('');
+            }}
+          >
+            {isLogin ? 'Criar nova conta' : 'Já tenho conta — Entrar'}
+          </button>
+        </form>
+
+        <p style={{ marginTop: '24px', fontSize: '12px', color: 'var(--text-muted)' }}>
+          🇲🇿 Plataforma do Projeto PhD4Moz · Alinhado com ORPHEUS
+        </p>
+      </div>
     </div>
   );
 }
