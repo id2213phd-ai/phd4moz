@@ -48,18 +48,23 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Failed to save check-in' }, { status: 500 });
         }
 
-        // Update profile wellbeing_score (calculate moving average of last 5 check-ins or just use latest for now)
-        // MVP: update the wellbeing_score to the latest score
+        // Update profile wellbeing_score and risk_status
+        // MVP: update the wellbeing_score to the latest score and sync the AI's risk assessment
         await supabase
             .from('profiles')
-            .update({ wellbeing_score: score })
+            .update({
+                wellbeing_score: score,
+                risk_status: riskLevelDb
+            })
             .eq('id', user.id);
 
-        // Grant XP for check-in
-        const { data: profile } = await supabase.from('profiles').select('total_xp').eq('id', user.id).single();
-        if (profile) {
-            await supabase.from('profiles').update({ total_xp: profile.total_xp + 20 }).eq('id', user.id);
-        }
+        // Atomically grant 20 XP for check-in (race-condition safe)
+        await supabase.rpc('increment_xp', {
+            p_user_id: user.id,
+            p_amount: 20,
+            p_reason: 'Check-in de bem-estar',
+            p_source_type: 'checkin',
+        });
 
         return NextResponse.json({
             success: true,

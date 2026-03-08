@@ -55,11 +55,14 @@ export async function POST(request: NextRequest) {
                     score: points,
                 });
 
-            // Add points to profile
-            const { data: profile } = await supabase.from('profiles').select('total_xp').eq('id', user.id).single();
-            if (profile) {
-                await supabase.from('profiles').update({ total_xp: profile.total_xp + points }).eq('id', user.id);
-            }
+            // Atomically add points to profile (race-condition safe)
+            await supabase.rpc('increment_xp', {
+                p_user_id: user.id,
+                p_amount: points,
+                p_reason: 'Tarefa concluída',
+                p_source_type: 'task',
+                p_source_id: taskId,
+            });
 
             return NextResponse.json({ success: true, action: 'completed', pointsEarned: points });
         } else {
@@ -70,12 +73,14 @@ export async function POST(request: NextRequest) {
                 .eq('task_id', taskId)
                 .eq('student_id', user.id);
 
-            // Remove points from profile
-            const { data: profile } = await supabase.from('profiles').select('total_xp').eq('id', user.id).single();
-            if (profile) {
-                const newXp = Math.max(0, profile.total_xp - points);
-                await supabase.from('profiles').update({ total_xp: newXp }).eq('id', user.id);
-            }
+            // Atomically remove points from profile (negative amount, race-condition safe)
+            await supabase.rpc('increment_xp', {
+                p_user_id: user.id,
+                p_amount: -points,
+                p_reason: 'Tarefa desfeita',
+                p_source_type: 'task',
+                p_source_id: taskId,
+            });
 
             return NextResponse.json({ success: true, action: 'undone', pointsRemoved: points });
         }

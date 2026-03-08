@@ -23,6 +23,7 @@ const navItems = [
     { href: '/dashboard/bem-estar', icon: '💚', label: 'Bem-Estar' },
     { href: '/dashboard/mentor', icon: '🤖', label: 'Mentor IA' },
     { href: '/dashboard/reunioes', icon: '📅', label: 'Reuniões' },
+    { href: '/dashboard/configuracoes', icon: '⚙️', label: 'Configurações' },
 ];
 
 export default function DashboardLayout({

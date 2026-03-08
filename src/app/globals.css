@@ -1,5 +1,5 @@
 /* ===== PhD4Moz Co-Mentor Digital — Design System ===== */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap');
+/* Fonts loaded via next/font in layout.tsx (self-hosted, optimized) */
 
 /* ===== CSS Custom Properties ===== */
 :root {
@@ -93,8 +93,8 @@
   --shadow-glow-success: 0 0 30px rgba(16, 185, 129, 0.15);
 
   /* Typography */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: 'Space Grotesk', 'Inter', sans-serif;
+  --font-sans: var(--font-sans, 'Inter'), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: var(--font-display, 'Space Grotesk'), 'Inter', sans-serif;
 
   /* Spacing */
   --sidebar-width: 260px;

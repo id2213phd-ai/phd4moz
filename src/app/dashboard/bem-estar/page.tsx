@@ -106,9 +106,14 @@ export default function BemEstarPage() {
                 };
                 setHistory(prev => [newCheckin, ...prev]);
                 setCurrentScore(emojiData.value);
+            } else {
+                const errData = await res.json();
+                console.error("Erro do servidor:", errData);
+                alert("Não foi possível gravar o seu registo: O seu login pode ter expirado ou o browser está a bloquear o envio. Por favor, tente iniciar sessão novamente. (Erro: " + (errData.error || res.statusText) + ")");
             }
         } catch (error) {
             console.error('Error submitting check-in', error);
+            alert("Erro de ligação: Não foi possível contactar o servidor. Se usa o Brave, desative os escudos para esta página.");
         } finally {
             setLoading(false);
         }

@@ -1,33 +1,114 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createClient } from '@/lib/supabase/client';
 
-const students = [
-    { id: 1, name: 'Maria Amade', email: 'maria.amade@ins.mz', area: 'Saúde Pública', clan: 'Malária', xp: 2450, level: 4, risk: 'green', wellbeing: 8.2, tasks: '12/20', lastActive: 'Hoje' },
-    { id: 2, name: 'Luís Manhiça', email: 'luis.manhica@ins.mz', area: 'Epidemiologia', clan: 'HIV', xp: 2380, level: 4, risk: 'green', wellbeing: 7.8, tasks: '11/20', lastActive: 'Hoje' },
-    { id: 3, name: 'Ana Chissano', email: 'ana.chissano@ins.mz', area: 'Microbiologia', clan: 'TB', xp: 2210, level: 4, risk: 'green', wellbeing: 8.0, tasks: '10/20', lastActive: 'Ontem' },
-    { id: 4, name: 'Sara Magaia', email: 'sara.magaia@ins.mz', area: 'Saúde Materna', clan: 'Saúde Materna', xp: 2100, level: 3, risk: 'green', wellbeing: 7.5, tasks: '9/20', lastActive: 'Ontem' },
-    { id: 5, name: 'Miguel Tembe', email: 'miguel.tembe@ins.mz', area: 'Farmacologia', clan: 'Malária', xp: 1950, level: 3, risk: 'green', wellbeing: 7.2, tasks: '8/20', lastActive: '2 dias' },
-    { id: 6, name: 'Isabel Cossa', email: 'isabel.cossa@ins.mz', area: 'Nutrição', clan: 'Saúde Materna', xp: 1680, level: 3, risk: 'yellow', wellbeing: 6.0, tasks: '6/20', lastActive: '5 dias' },
-    { id: 7, name: 'João Sitoe', email: 'joao.sitoe@ins.mz', area: 'Parasitologia', clan: 'Malária', xp: 1520, level: 3, risk: 'yellow', wellbeing: 5.8, tasks: '5/20', lastActive: '7 dias' },
-    { id: 8, name: 'Carlos Mutemba', email: 'carlos.mutemba@ins.mz', area: 'Epidemiologia', clan: 'HIV', xp: 980, level: 2, risk: 'red', wellbeing: 4.0, tasks: '3/20', lastActive: '14 dias' },
-    { id: 9, name: 'Fátima Langa', email: 'fatima.langa@ins.mz', area: 'Saúde Pública', clan: 'TB', xp: 850, level: 2, risk: 'red', wellbeing: 3.0, tasks: '3/20', lastActive: '10 dias' },
-    { id: 10, name: 'Pedro Matsinhe', email: 'pedro.matsinhe@ins.mz', area: 'Bioestatística', clan: 'HIV', xp: 720, level: 2, risk: 'red', wellbeing: 3.5, tasks: '2/20', lastActive: '12 dias' },
-];
+interface Student {
+    id: string;
+    full_name: string;
+    email: string;
+    area: string | null;
+    clan_name: string | null;
+    total_xp: number;
+    level: number;
+    risk_status: string;
+    wellbeing_score: number;
+    last_active_at: string | null;
+    completedTasks: number;
+    totalTasks: number;
+}
 
 export default function EstudantesPage() {
-    const [filter, setFilter] = useState<'all' | 'green' | 'yellow' | 'red'>('all');
+    const [filter, setFilter] = useState<'all' | 'low' | 'medium' | 'high'>('all');
     const [search, setSearch] = useState('');
-    const [selectedStudent, setSelectedStudent] = useState<number | null>(null);
+    const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
+    const [students, setStudents] = useState<Student[]>([]);
+    const [totalTasks, setTotalTasks] = useState(0);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const loadStudents = async () => {
+            const supabase = createClient();
+
+            // Get total number of tasks
+            const { count: taskCount } = await supabase
+                .from('tasks')
+                .select('id', { count: 'exact', head: true });
+
+            setTotalTasks(taskCount || 0);
+
+            // Get all student profiles with clan join
+            const { data: profiles } = await supabase
+                .from('profiles')
+                .select('id, full_name, email, area, total_xp, level, risk_status, wellbeing_score, last_active_at, clans(name)')
+                .eq('role', 'student')
+                .order('total_xp', { ascending: false });
+
+            if (profiles) {
+                // Get task completion counts per student
+                const studentList: Student[] = await Promise.all(
+                    profiles.map(async (p) => {
+                        const { count: completedCount } = await supabase
+                            .from('task_completions')
+                            .select('id', { count: 'exact', head: true })
+                            .eq('student_id', p.id);
+
+                        return {
+                            id: p.id,
+                            full_name: p.full_name,
+                            email: p.email,
+                            area: p.area,
+                            clan_name: p.clans && typeof p.clans === 'object' && 'name' in p.clans ? (p.clans as { name: string }).name : null,
+                            total_xp: p.total_xp || 0,
+                            level: p.level || 1,
+                            risk_status: p.risk_status || 'low',
+                            wellbeing_score: Number(p.wellbeing_score) || 5,
+                            last_active_at: p.last_active_at,
+                            completedTasks: completedCount || 0,
+                            totalTasks: taskCount || 0,
+                        };
+                    })
+                );
+
+                setStudents(studentList);
+            }
+
+            setLoading(false);
+        };
+
+        loadStudents();
+    }, []);
+
+    const riskToColor = (risk: string) => {
+        if (risk === 'high') return 'red';
+        if (risk === 'medium') return 'yellow';
+        return 'green';
+    };
+
+    const formatLastActive = (dateStr: string | null) => {
+        if (!dateStr) return '—';
+        const days = Math.floor((Date.now() - new Date(dateStr).getTime()) / (1000 * 60 * 60 * 24));
+        if (days === 0) return 'Hoje';
+        if (days === 1) return 'Ontem';
+        return `${days} dias`;
+    };
 
     const filtered = students.filter(s => {
-        const matchesFilter = filter === 'all' || s.risk === filter;
-        const matchesSearch = s.name.toLowerCase().includes(search.toLowerCase()) ||
-            s.area.toLowerCase().includes(search.toLowerCase());
+        const matchesFilter = filter === 'all' || s.risk_status === filter;
+        const matchesSearch = s.full_name.toLowerCase().includes(search.toLowerCase()) ||
+            (s.area || '').toLowerCase().includes(search.toLowerCase());
         return matchesFilter && matchesSearch;
     });
 
     const selected = selectedStudent ? students.find(s => s.id === selectedStudent) : null;
+
+    if (loading) {
+        return (
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh' }}>
+                <div className="spinner"></div>
+            </div>
+        );
+    }
 
     return (
         <>
@@ -48,19 +129,18 @@ export default function EstudantesPage() {
             </div>
 
             <div className="page-body">
-                {/* Filters */}
                 <div className="tabs" style={{ marginBottom: '20px', width: 'fit-content' }}>
                     <button className={`tab ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
                         Todos ({students.length})
                     </button>
-                    <button className={`tab ${filter === 'green' ? 'active' : ''}`} onClick={() => setFilter('green')}>
-                        🟢 Bom ({students.filter(s => s.risk === 'green').length})
+                    <button className={`tab ${filter === 'low' ? 'active' : ''}`} onClick={() => setFilter('low')}>
+                        🟢 Bom ({students.filter(s => s.risk_status === 'low').length})
                     </button>
-                    <button className={`tab ${filter === 'yellow' ? 'active' : ''}`} onClick={() => setFilter('yellow')}>
-                        🟡 Atenção ({students.filter(s => s.risk === 'yellow').length})
+                    <button className={`tab ${filter === 'medium' ? 'active' : ''}`} onClick={() => setFilter('medium')}>
+                        🟡 Atenção ({students.filter(s => s.risk_status === 'medium').length})
                     </button>
-                    <button className={`tab ${filter === 'red' ? 'active' : ''}`} onClick={() => setFilter('red')}>
-                        🔴 Risco ({students.filter(s => s.risk === 'red').length})
+                    <button className={`tab ${filter === 'high' ? 'active' : ''}`} onClick={() => setFilter('high')}>
+                        🔴 Risco ({students.filter(s => s.risk_status === 'high').length})
                     </button>
                 </div>
 
@@ -84,20 +164,27 @@ export default function EstudantesPage() {
                                 <tbody>
                                     {filtered.map((s) => (
                                         <tr key={s.id} onClick={() => setSelectedStudent(s.id)} style={{ cursor: 'pointer' }}>
-                                            <td><span className={`risk-dot ${s.risk}`}></span></td>
-                                            <td style={{ fontWeight: 600 }}>{s.name}</td>
-                                            <td style={{ color: 'var(--text-secondary)' }}>{s.area}</td>
-                                            <td><span className="badge badge-primary">{s.clan}</span></td>
-                                            <td style={{ fontWeight: 700, color: 'var(--primary-400)' }}>{s.xp.toLocaleString()}</td>
+                                            <td><span className={`risk-dot ${riskToColor(s.risk_status)}`}></span></td>
+                                            <td style={{ fontWeight: 600 }}>{s.full_name}</td>
+                                            <td style={{ color: 'var(--text-secondary)' }}>{s.area || '—'}</td>
+                                            <td>{s.clan_name ? <span className="badge badge-primary">{s.clan_name}</span> : '—'}</td>
+                                            <td style={{ fontWeight: 700, color: 'var(--primary-400)' }}>{s.total_xp.toLocaleString()}</td>
                                             <td>
-                                                <span style={{ color: s.wellbeing >= 7 ? 'var(--emerald-400)' : s.wellbeing >= 5 ? 'var(--amber-400)' : 'var(--rose-400)', fontWeight: 700 }}>
-                                                    {s.wellbeing}/10
+                                                <span style={{ color: s.wellbeing_score >= 7 ? 'var(--emerald-400)' : s.wellbeing_score >= 5 ? 'var(--amber-400)' : 'var(--rose-400)', fontWeight: 700 }}>
+                                                    {s.wellbeing_score}/10
                                                 </span>
                                             </td>
-                                            <td>{s.tasks}</td>
-                                            <td style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{s.lastActive}</td>
+                                            <td>{s.completedTasks}/{s.totalTasks}</td>
+                                            <td style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{formatLastActive(s.last_active_at)}</td>
                                         </tr>
                                     ))}
+                                    {filtered.length === 0 && (
+                                        <tr>
+                                            <td colSpan={8} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>
+                                                Nenhum estudante encontrado.
+                                            </td>
+                                        </tr>
+                                    )}
                                 </tbody>
                             </table>
                         </div>
@@ -107,45 +194,37 @@ export default function EstudantesPage() {
                     {selected && (
                         <div className="glass-card" style={{ width: '320px', padding: '20px', flexShrink: 0, alignSelf: 'flex-start', position: 'sticky', top: '24px' }}>
                             <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-                                <div className="avatar avatar-xl" style={{ margin: '0 auto 12px', background: selected.risk === 'red' ? 'var(--gradient-danger)' : selected.risk === 'yellow' ? 'var(--gradient-warm)' : 'var(--gradient-primary)' }}>
-                                    {selected.name.split(' ').map(n => n[0]).join('').slice(0, 2)}
+                                <div className="avatar avatar-xl" style={{ margin: '0 auto 12px', background: selected.risk_status === 'high' ? 'var(--gradient-danger)' : selected.risk_status === 'medium' ? 'var(--gradient-warm)' : 'var(--gradient-primary)' }}>
+                                    {selected.full_name.split(' ').map(n => n[0]).join('').slice(0, 2)}
                                 </div>
-                                <h3 style={{ fontSize: '16px' }}>{selected.name}</h3>
-                                <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{selected.area}</p>
-                                <span className={`badge ${selected.risk === 'red' ? 'badge-danger' : selected.risk === 'yellow' ? 'badge-warning' : 'badge-success'}`} style={{ marginTop: '8px' }}>
-                                    {selected.risk === 'red' ? '🔴 Risco' : selected.risk === 'yellow' ? '🟡 Atenção' : '🟢 Bom'}
+                                <h3 style={{ fontSize: '16px' }}>{selected.full_name}</h3>
+                                <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{selected.area || 'Sem área'}</p>
+                                <span className={`badge ${selected.risk_status === 'high' ? 'badge-danger' : selected.risk_status === 'medium' ? 'badge-warning' : 'badge-success'}`} style={{ marginTop: '8px' }}>
+                                    {selected.risk_status === 'high' ? '🔴 Risco' : selected.risk_status === 'medium' ? '🟡 Atenção' : '🟢 Bom'}
                                 </span>
                             </div>
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                                     <span style={{ color: 'var(--text-muted)' }}>Nível</span>
-                                    <span style={{ fontWeight: 700 }}>{selected.level} · {selected.xp.toLocaleString()} XP</span>
+                                    <span style={{ fontWeight: 700 }}>{selected.level} · {selected.total_xp.toLocaleString()} XP</span>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                                     <span style={{ color: 'var(--text-muted)' }}>Bem-Estar</span>
-                                    <span style={{ fontWeight: 700, color: selected.wellbeing >= 7 ? 'var(--emerald-400)' : selected.wellbeing >= 5 ? 'var(--amber-400)' : 'var(--rose-400)' }}>{selected.wellbeing}/10</span>
+                                    <span style={{ fontWeight: 700, color: selected.wellbeing_score >= 7 ? 'var(--emerald-400)' : selected.wellbeing_score >= 5 ? 'var(--amber-400)' : 'var(--rose-400)' }}>{selected.wellbeing_score}/10</span>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                                     <span style={{ color: 'var(--text-muted)' }}>Tarefas</span>
-                                    <span style={{ fontWeight: 700 }}>{selected.tasks}</span>
+                                    <span style={{ fontWeight: 700 }}>{selected.completedTasks}/{selected.totalTasks}</span>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                                     <span style={{ color: 'var(--text-muted)' }}>Clã</span>
-                                    <span style={{ fontWeight: 700 }}>{selected.clan}</span>
+                                    <span style={{ fontWeight: 700 }}>{selected.clan_name || '—'}</span>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                                     <span style={{ color: 'var(--text-muted)' }}>Última Atividade</span>
-                                    <span style={{ fontWeight: 700 }}>{selected.lastActive}</span>
+                                    <span style={{ fontWeight: 700 }}>{formatLastActive(selected.last_active_at)}</span>
                                 </div>
-                            </div>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '16px' }}>
-                                <button className="btn btn-primary btn-sm" style={{ width: '100%' }}>📧 Enviar Mensagem</button>
-                                <button className="btn btn-secondary btn-sm" style={{ width: '100%' }}>📋 Ver Relatório Completo</button>
-                                {selected.risk !== 'green' && (
-                                    <button className="btn btn-danger btn-sm" style={{ width: '100%' }}>🚨 Escalar para Apoio</button>
-                                )}
                             </div>
                         </div>
                     )}

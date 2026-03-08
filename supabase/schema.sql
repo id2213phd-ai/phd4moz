@@ -347,16 +347,14 @@ CREATE POLICY "Users can view own profile" ON profiles FOR
 SELECT USING (auth.uid() = id);
 CREATE POLICY "Users can update own profile" ON profiles FOR
 UPDATE USING (auth.uid() = id);
--- Admins/mentors can view all profiles
+-- Admins/mentors can view all profiles (uses JWT metadata to avoid infinite recursion)
 CREATE POLICY "Admins can view all profiles" ON profiles FOR
 SELECT USING (
-        EXISTS (
-            SELECT 1
-            FROM profiles
-            WHERE id = auth.uid()
-                AND role IN ('admin', 'mentor')
-        )
+        (auth.jwt()->'user_metadata'->>'role') IN ('admin', 'mentor')
     );
+-- Users can insert their own profile (needed for signup trigger)
+CREATE POLICY "Users can insert own profile" ON profiles FOR
+INSERT WITH CHECK (auth.uid() = id);
 -- Students own data policies
 CREATE POLICY "Own task completions" ON task_completions FOR ALL USING (student_id = auth.uid());
 CREATE POLICY "Own checkins" ON wellbeing_checkins FOR ALL USING (student_id = auth.uid());
@@ -399,13 +397,49 @@ VALUES (
         ),
         NEW.email,
         COALESCE(
-            (NEW.raw_user_meta_data->>'role')::user_role,
-            'student'
+            (NEW.raw_user_meta_data->>'role')::public.user_role,
+            'student'::public.user_role
         )
     );
 RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public;
 CREATE OR REPLACE TRIGGER on_auth_user_created
 AFTER
 INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+-- =============================================
+-- FUNCTION: Atomic XP increment (prevents race conditions)
+-- =============================================
+CREATE OR REPLACE FUNCTION public.increment_xp(
+        p_user_id UUID,
+        p_amount INTEGER,
+        p_reason TEXT DEFAULT 'interaction',
+        p_source_type TEXT DEFAULT NULL,
+        p_source_id UUID DEFAULT NULL
+    ) RETURNS INTEGER LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public AS $$
+DECLARE new_xp INTEGER;
+BEGIN
+UPDATE profiles
+SET total_xp = total_xp + p_amount,
+    updated_at = NOW()
+WHERE id = p_user_id
+RETURNING total_xp INTO new_xp;
+INSERT INTO points_log (
+        student_id,
+        points,
+        reason,
+        source_type,
+        source_id
+    )
+VALUES (
+        p_user_id,
+        p_amount,
+        p_reason,
+        p_source_type,
+        p_source_id
+    );
+RETURN new_xp;
+END;
+$$;

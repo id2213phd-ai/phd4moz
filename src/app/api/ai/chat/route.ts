@@ -97,14 +97,13 @@ export async function POST(request: NextRequest) {
                 content: responseContent,
             });
 
-        // Add 5 XP for interaction if applicable (simple rule)
-        // Wait, we can implement dynamic points_log here if we want, or just let frontend handle showing +5 XP.
-        // Let's add XP in DB for interaction
-        await supabase.rpc('add_xp', { user_id: user.id, xp_amount: 5, reason: 'interaction' });
-        // NOTE: we haven't created the 'add_xp' RPC yet, so we should do it manually or skip it in MVP sprint.
-        // Let's do a simple update
-        const newXp = (profile?.total_xp || 0) + 5;
-        await supabase.from('profiles').update({ total_xp: newXp }).eq('id', user.id);
+        // Atomically add 5 XP for interaction (race-condition safe)
+        await supabase.rpc('increment_xp', {
+            p_user_id: user.id,
+            p_amount: 5,
+            p_reason: 'Interação com Co-Mentor IA',
+            p_source_type: 'interaction',
+        });
 
         return NextResponse.json({
             message: responseContent,

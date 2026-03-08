@@ -6,8 +6,21 @@ import { chat } from '@/lib/ai/openai';
 // 1. Nodemailer (Gmail SMTP) for sending emails
 // 2. A webhook service like CloudMailin or mailgun for receiving
 
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || '';
+
 export async function POST(request: NextRequest) {
     try {
+        // Verify webhook authentication
+        const authHeader = request.headers.get('x-webhook-secret') || request.headers.get('authorization');
+        if (WEBHOOK_SECRET && authHeader !== WEBHOOK_SECRET && authHeader !== `Bearer ${WEBHOOK_SECRET}`) {
+            console.warn('[Email] Unauthorized webhook call rejected');
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        if (!WEBHOOK_SECRET) {
+            console.warn('[Email] WARNING: No WEBHOOK_SECRET configured. Set it in .env.local for production.');
+        }
+
         const body = await request.json();
         const { from, subject, text, studentName } = body as {
             from: string;

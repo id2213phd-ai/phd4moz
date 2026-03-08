@@ -2,7 +2,29 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import React from 'react';
 
+// Safe markdown bold rendering — no dangerouslySetInnerHTML
+function renderSafeLine(line: string): React.ReactNode[] {
+    const parts: React.ReactNode[] = [];
+    const regex = /\*\*(.*?)\*\*/g;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = regex.exec(line)) !== null) {
+        if (match.index > lastIndex) {
+            parts.push(line.substring(lastIndex, match.index));
+        }
+        parts.push(<strong key={match.index}>{match[1]}</strong>);
+        lastIndex = regex.lastIndex;
+    }
+
+    if (lastIndex < line.length) {
+        parts.push(line.substring(lastIndex));
+    }
+
+    return parts.length > 0 ? parts : [line];
+}
 interface Message {
     id: string;
     role: 'user' | 'assistant' | 'system';
@@ -206,11 +228,7 @@ export default function MentorPage() {
                                     }}>
                                         {msg.content.split('\n').map((line, i) => (
                                             <span key={i}>
-                                                {line.startsWith('•') || line.startsWith('**') ? (
-                                                    <span dangerouslySetInnerHTML={{ __html: line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }} />
-                                                ) : (
-                                                    <span dangerouslySetInnerHTML={{ __html: line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') }} />
-                                                )}
+                                                {renderSafeLine(line)}
                                                 {i < msg.content.split('\n').length - 1 && <br />}
                                             </span>
                                         ))}

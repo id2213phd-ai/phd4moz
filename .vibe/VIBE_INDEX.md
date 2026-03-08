@@ -1,6 +1,6 @@
 # VIBE CODE INDEX — PhD4Moz Co-Mentor Digital
 > Índice vivo de agentes do projeto. Mantenha este arquivo atualizado.
-> *Última atualização: 2026-03-03*
+> *Última atualização: 2026-03-06*
 
 ---
 
@@ -105,11 +105,12 @@ dna_version: "2.0.0"
 ## HISTÓRICO DE EVOLUÇÃO
 
 ```
-v1.0.0 — 2026-02-26 — Inicialização do framework com agentes core
 v2.0.0 — 2026-03-03 — Integração fontes teóricas: skills de domínio (SK-010 a SK-014),
                         rules EdTech (RULE-EDU-001 a RULE-EDU-005),
                         workflow MVP Sprint (WF-MVP-001),
                         modelo pedagógico AHOC incorporado ao DNA
+v2.1.0 — 2026-03-06 — Migração para Next.js 16 Proxy: middleware.ts -> proxy.ts,
+                        estabilização do ambiente de execução.
 ```
 
 ---

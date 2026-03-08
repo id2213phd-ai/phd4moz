@@ -14,15 +14,6 @@ interface Task {
     done?: boolean;
 }
 
-// Fallback seed tasks in case DB is empty
-const SEED_TASKS = [
-    { title: 'Revisar Introdução da Tese', description: 'Reescrever a secção de contexto com foco em Moçambique', points: 50, estimated_minutes: 30, priority: 'high' },
-    { title: 'Check-in Semanal de Bem-Estar', description: 'Partilhar como se sente esta semana', points: 20, estimated_minutes: 5, priority: 'medium' },
-    { title: 'Completar Quiz de Ética', description: 'Quiz sobre Declaração de Helsínquia e IRB', points: 40, estimated_minutes: 15, priority: 'medium' },
-    { title: 'Preparar Resumo de Progresso', description: 'Gerar resumo para a reunião com o orientador', points: 30, estimated_minutes: 20, priority: 'high' },
-    { title: 'Exercício de Busca Bibliográfica', description: 'Praticar com PubMed e Scopus no contexto de saúde pública', points: 35, estimated_minutes: 25, priority: 'low' },
-];
-
 export default function TarefasPage() {
     const router = useRouter();
     const [tasks, setTasks] = useState<Task[]>([]);
@@ -41,18 +32,7 @@ export default function TarefasPage() {
                 .from('tasks')
                 .select('id, title, description, points, estimated_minutes, priority');
 
-            // Seed if empty (for MVP purposes)
-            let currentTasks = allTasks || [];
-            if (currentTasks.length === 0) {
-                const { data: insertedTasks } = await supabase
-                    .from('tasks')
-                    .insert(SEED_TASKS)
-                    .select();
-
-                if (insertedTasks) {
-                    currentTasks = insertedTasks;
-                }
-            }
+            const currentTasks = allTasks || [];
 
             // 2. Fetch completed tasks for this user
             const { data: completions } = await supabase

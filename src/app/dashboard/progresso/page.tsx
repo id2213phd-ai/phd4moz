@@ -1,39 +1,161 @@
 'use client';
 
+import { useState, useEffect } from 'react';
+import { createClient } from '@/lib/supabase/client';
+
+interface Profile {
+    level: number;
+    total_xp: number;
+}
+
+interface Badge {
+    id: string;
+    name: string;
+    description: string;
+    icon: string;
+}
+
+interface EarnedBadge {
+    badge_id: string;
+    earned_at: string;
+}
+
+interface ModuleProgress {
+    id: string;
+    module_number: number;
+    name: string;
+    totalTasks: number;
+    doneTasks: number;
+}
+
+// Level thresholds (consistent with dashboard)
+const LEVELS = [
+    { level: 1, min: 0, max: 500, name: 'Explorador Académico' },
+    { level: 2, min: 500, max: 1500, name: 'Investigador Iniciante' },
+    { level: 3, min: 1500, max: 3000, name: 'Pesquisador Atento' },
+    { level: 4, min: 3000, max: 5000, name: 'Investigador Dedicado' },
+    { level: 5, min: 5000, max: 7500, name: 'Académico Avançado' },
+    { level: 6, min: 7500, max: 10000, name: 'Especialista Emergente' },
+    { level: 7, min: 10000, max: 13000, name: 'Investigador Sénior' },
+    { level: 8, min: 13000, max: 17000, name: 'Mentor Potencial' },
+    { level: 9, min: 17000, max: 22000, name: 'Líder Científico' },
+    { level: 10, min: 22000, max: 30000, name: 'Mestre Académico' },
+];
+
+// Color palette for modules
+const MODULE_COLORS = ['#10b981', '#6366f1', '#8b5cf6', '#f59e0b', '#06b6d4'];
+
 export default function ProgressoPage() {
-    const levels = [
-        { level: 1, name: 'Caloiro Científico', xp: 0, reached: true },
-        { level: 2, name: 'Explorador Académico', xp: 500, reached: true },
-        { level: 3, name: 'Investigador Iniciante', xp: 1000, reached: true },
-        { level: 4, name: 'Investigador Dedicado', xp: 2000, reached: true },
-        { level: 5, name: 'Académico Avançado', xp: 3000, reached: false },
-        { level: 6, name: 'Especialista Emergente', xp: 4500, reached: false },
-        { level: 7, name: 'Investigador Sénior', xp: 6000, reached: false },
-        { level: 8, name: 'Mentor Potencial', xp: 8000, reached: false },
-        { level: 9, name: 'Líder Científico', xp: 10000, reached: false },
-        { level: 10, name: 'Mestre Académico', xp: 13000, reached: false },
-    ];
+    const [profile, setProfile] = useState<Profile | null>(null);
+    const [allBadges, setAllBadges] = useState<Badge[]>([]);
+    const [earnedBadges, setEarnedBadges] = useState<EarnedBadge[]>([]);
+    const [modules, setModules] = useState<ModuleProgress[]>([]);
+    const [loading, setLoading] = useState(true);
 
-    const badges = [
-        { icon: '🛡️', name: 'Guardião da Integridade', desc: 'Completou módulo de ética e integridade', earned: true, date: '15 Fev 2026' },
-        { icon: '📊', name: 'Analista de Dados', desc: 'Completou exercícios de análise com Python', earned: true, date: '20 Fev 2026' },
-        { icon: '✍️', name: 'Escritor Iniciante', desc: 'Submeteu primeiro rascunho de secção', earned: true, date: '22 Fev 2026' },
-        { icon: '🔍', name: 'Explorador da Literatura', desc: 'Completou 5 buscas bibliográficas', earned: true, date: '25 Fev 2026' },
-        { icon: '💚', name: 'Guerreiro do Bem-Estar', desc: '4 check-ins consecutivos', earned: true, date: '28 Fev 2026' },
-        { icon: '🗣️', name: 'Embaixador da Comunicação', desc: 'Completou módulo de comunicação multimodal', earned: false, date: null },
-        { icon: '📖', name: 'Master da Revisão', desc: 'Completou revisão da literatura completa', earned: false, date: null },
-        { icon: '🤝', name: 'Mentor de Pares', desc: 'Ajudou 5 colegas no fórum', earned: false, date: null },
-        { icon: '🎯', name: 'Estratega da Tese', desc: 'Completou planeamento integral da tese', earned: false, date: null },
-        { icon: '🌟', name: 'Académico Exemplar', desc: 'Completou todos os módulos do curso', earned: false, date: null },
-    ];
+    useEffect(() => {
+        const loadData = async () => {
+            const supabase = createClient();
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) return;
 
-    const moduleProgress = [
-        { num: 1, name: 'Diagnóstico e Contrato', total: 5, done: 5, color: '#10b981' },
-        { num: 2, name: 'Fundamentos da Escrita', total: 12, done: 9, color: '#6366f1' },
-        { num: 3, name: 'Revisão da Literatura', total: 15, done: 7, color: '#8b5cf6' },
-        { num: 4, name: 'Escrita de Secções', total: 20, done: 5, color: '#f59e0b' },
-        { num: 5, name: 'Comunicação e Carreira', total: 8, done: 0, color: '#64748b' },
-    ];
+            // 1. Load profile (level, total_xp)
+            const { data: profileData } = await supabase
+                .from('profiles')
+                .select('level, total_xp')
+                .eq('id', user.id)
+                .single();
+
+            if (profileData) setProfile(profileData);
+
+            // 2. Load all badges (reference table)
+            const { data: badgesData } = await supabase
+                .from('badges')
+                .select('id, name, description, icon')
+                .order('created_at', { ascending: true });
+
+            if (badgesData) setAllBadges(badgesData);
+
+            // 3. Load earned badges for this user
+            const { data: earnedData } = await supabase
+                .from('student_badges')
+                .select('badge_id, earned_at')
+                .eq('student_id', user.id);
+
+            if (earnedData) setEarnedBadges(earnedData);
+
+            // 4. Load course modules
+            const { data: modulesData } = await supabase
+                .from('course_modules')
+                .select('id, module_number, name')
+                .order('module_number', { ascending: true });
+
+            if (modulesData) {
+                // 5. For each module, count total tasks and completed tasks
+                const modulesWithProgress = await Promise.all(
+                    modulesData.map(async (mod) => {
+                        // Count total tasks in this module
+                        const { count: totalTasks } = await supabase
+                            .from('tasks')
+                            .select('id', { count: 'exact', head: true })
+                            .eq('module_id', mod.id);
+
+                        // Count completed tasks for this user in this module
+                        const { data: completedTasks } = await supabase
+                            .from('task_completions')
+                            .select('task_id, tasks!inner(module_id)')
+                            .eq('student_id', user.id)
+                            .eq('tasks.module_id', mod.id);
+
+                        return {
+                            ...mod,
+                            totalTasks: totalTasks || 0,
+                            doneTasks: completedTasks?.length || 0,
+                        };
+                    })
+                );
+
+                setModules(modulesWithProgress);
+            }
+
+            setLoading(false);
+        };
+
+        loadData();
+    }, []);
+
+    // Compute level info from XP
+    const xp = profile?.total_xp || 0;
+    const level = profile?.level || 1;
+    const currentLevelInfo = LEVELS[Math.min(level - 1, LEVELS.length - 1)];
+    const nextLevelInfo = LEVELS[Math.min(level, LEVELS.length - 1)];
+    const xpProgress = currentLevelInfo
+        ? Math.min(((xp - currentLevelInfo.min) / (currentLevelInfo.max - currentLevelInfo.min)) * 100, 100)
+        : 0;
+    const xpToNext = currentLevelInfo ? currentLevelInfo.max - xp : 0;
+
+    // Build badges display
+    const earnedBadgeIds = new Set(earnedBadges.map(b => b.badge_id));
+    const earnedBadgeMap = new Map(earnedBadges.map(b => [b.badge_id, b.earned_at]));
+
+    const displayBadges = allBadges.map(b => ({
+        ...b,
+        earned: earnedBadgeIds.has(b.id),
+        date: earnedBadgeMap.get(b.id) || null,
+    }));
+
+    // Which levels are reached
+    const reachedLevels = LEVELS.map(lvl => ({
+        ...lvl,
+        reached: xp >= lvl.min,
+    }));
+
+    if (loading) {
+        return (
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh' }}>
+                <div className="spinner"></div>
+            </div>
+        );
+    }
 
     return (
         <>
@@ -49,19 +171,21 @@ export default function ProgressoPage() {
                 <div className="xp-bar-container animate-in" style={{ marginBottom: '24px' }}>
                     <div className="xp-bar-header">
                         <div className="xp-level">
-                            <span className="level-badge">Nível 4</span>
-                            <span className="level-name">Investigador Dedicado</span>
+                            <span className="level-badge">Nível {level}</span>
+                            <span className="level-name">{currentLevelInfo?.name || 'Explorador'}</span>
                         </div>
                         <div className="xp-points">
-                            <span>2.450</span> / 3.000 XP
+                            <span>{xp.toLocaleString('pt-PT')}</span> / {currentLevelInfo?.max?.toLocaleString('pt-PT') || '500'} XP
                         </div>
                     </div>
                     <div className="progress-bar" style={{ height: '12px' }}>
-                        <div className="progress-fill" style={{ width: '82%' }}></div>
+                        <div className="progress-fill" style={{ width: `${xpProgress}%` }}></div>
                     </div>
-                    <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>
-                        Faltam 550 XP para o nível 5 — "Académico Avançado" 🚀
-                    </p>
+                    {xpToNext > 0 && (
+                        <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>
+                            Faltam {xpToNext.toLocaleString('pt-PT')} XP para o nível {level + 1} — &quot;{nextLevelInfo?.name}&quot; 🚀
+                        </p>
+                    )}
                 </div>
 
                 {/* Level Timeline */}
@@ -71,7 +195,7 @@ export default function ProgressoPage() {
                     </div>
                     <div className="glass-card" style={{ padding: '24px', overflowX: 'auto' }}>
                         <div style={{ display: 'flex', gap: '0', minWidth: '800px', position: 'relative' }}>
-                            {levels.map((lvl, i) => (
+                            {reachedLevels.map((lvl, i) => (
                                 <div key={i} style={{ flex: 1, textAlign: 'center', position: 'relative' }}>
                                     <div style={{
                                         width: '36px',
@@ -91,7 +215,7 @@ export default function ProgressoPage() {
                                     }}>
                                         {lvl.reached ? '✓' : lvl.level}
                                     </div>
-                                    {i < levels.length - 1 && (
+                                    {i < reachedLevels.length - 1 && (
                                         <div style={{
                                             position: 'absolute',
                                             top: '18px',
@@ -106,7 +230,7 @@ export default function ProgressoPage() {
                                         {lvl.name}
                                     </div>
                                     <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                                        {lvl.xp.toLocaleString()} XP
+                                        {lvl.min.toLocaleString()} XP
                                     </div>
                                 </div>
                             ))}
@@ -120,44 +244,71 @@ export default function ProgressoPage() {
                         <h3>📚 Progresso por Módulo</h3>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        {moduleProgress.map((mod) => (
-                            <div key={mod.num} className="glass-card module-card">
-                                <div className="module-number" style={{ background: mod.done === mod.total ? 'var(--gradient-success)' : `linear-gradient(135deg, ${mod.color}, ${mod.color}dd)` }}>
-                                    {mod.num}
-                                </div>
-                                <div className="module-info" style={{ flex: 1 }}>
-                                    <h4>{mod.name}</h4>
-                                    <p>{mod.done} de {mod.total} tarefas concluídas</p>
-                                    <div className="progress-bar" style={{ height: '6px' }}>
-                                        <div className="progress-fill" style={{ width: `${(mod.done / mod.total) * 100}%`, background: `linear-gradient(90deg, ${mod.color}, ${mod.color}cc)` }}></div>
+                        {modules.map((mod, i) => {
+                            const color = MODULE_COLORS[i % MODULE_COLORS.length];
+                            const pct = mod.totalTasks > 0 ? Math.round((mod.doneTasks / mod.totalTasks) * 100) : 0;
+                            return (
+                                <div key={mod.id} className="glass-card module-card">
+                                    <div className="module-number" style={{
+                                        background: mod.doneTasks === mod.totalTasks && mod.totalTasks > 0
+                                            ? 'var(--gradient-success)'
+                                            : `linear-gradient(135deg, ${color}, ${color}dd)`
+                                    }}>
+                                        {mod.module_number}
                                     </div>
+                                    <div className="module-info" style={{ flex: 1 }}>
+                                        <h4>{mod.name}</h4>
+                                        <p>
+                                            {mod.totalTasks > 0
+                                                ? `${mod.doneTasks} de ${mod.totalTasks} tarefas concluídas`
+                                                : 'Nenhuma tarefa atribuída ainda'}
+                                        </p>
+                                        <div className="progress-bar" style={{ height: '6px' }}>
+                                            <div className="progress-fill" style={{
+                                                width: `${pct}%`,
+                                                background: `linear-gradient(90deg, ${color}, ${color}cc)`
+                                            }}></div>
+                                        </div>
+                                    </div>
+                                    <span className="badge badge-primary" style={{ alignSelf: 'center' }}>
+                                        {pct}%
+                                    </span>
                                 </div>
-                                <span className="badge badge-primary" style={{ alignSelf: 'center' }}>
-                                    {Math.round((mod.done / mod.total) * 100)}%
-                                </span>
+                            );
+                        })}
+                        {modules.length === 0 && (
+                            <div className="glass-card" style={{ padding: '20px', textAlign: 'center' }}>
+                                <p style={{ color: 'var(--text-muted)' }}>Nenhum módulo encontrado.</p>
                             </div>
-                        ))}
+                        )}
                     </div>
                 </div>
 
                 {/* Badges Collection */}
                 <div className="animate-in animate-delay-3">
                     <div className="section-header">
-                        <h3>🎖️ Coleção de Badges ({badges.filter(b => b.earned).length}/{badges.length})</h3>
+                        <h3>🎖️ Coleção de Badges ({displayBadges.filter(b => b.earned).length}/{displayBadges.length})</h3>
                     </div>
                     <div className="grid-stats" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
-                        {badges.map((badge, i) => (
-                            <div key={i} className="glass-card badge-card">
+                        {displayBadges.map((badge) => (
+                            <div key={badge.id} className="glass-card badge-card">
                                 <div className={`badge-icon ${badge.earned ? 'earned' : 'locked'}`}>
                                     {badge.icon}
                                 </div>
                                 <div className="badge-name">{badge.name}</div>
                                 <div className="badge-desc">
-                                    {badge.earned ? badge.date : badge.desc}
+                                    {badge.earned
+                                        ? new Date(badge.date!).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' })
+                                        : badge.description}
                                 </div>
                                 {badge.earned && <span className="badge badge-success">✓ Conquistado</span>}
                             </div>
                         ))}
+                        {displayBadges.length === 0 && (
+                            <div className="glass-card" style={{ padding: '20px', textAlign: 'center', gridColumn: '1 / -1' }}>
+                                <p style={{ color: 'var(--text-muted)' }}>Nenhum badge disponível.</p>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { AI_MODELS } from './models';
 
 const openai = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
@@ -54,7 +55,7 @@ export async function chat(messages: ChatMessage[], studentContext?: string): Pr
     }
 
     const response = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
+        model: AI_MODELS.CHAT,
         messages: [...systemMessages, ...messages],
         temperature: 0.7,
         max_tokens: 1000,
@@ -65,7 +66,7 @@ export async function chat(messages: ChatMessage[], studentContext?: string): Pr
 
 export async function analyzeWellbeing(text: string, score: number): Promise<{ riskLevel: string; analysis: string }> {
     const response = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
+        model: AI_MODELS.CHAT,
         messages: [
             {
                 role: 'system',
@@ -93,7 +94,7 @@ export async function analyzeWellbeing(text: string, score: number): Promise<{ r
 
 export async function generateMeetingPrep(progress: string): Promise<string> {
     const response = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
+        model: AI_MODELS.CHAT,
         messages: [
             {
                 role: 'system',
