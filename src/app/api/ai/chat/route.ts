@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
         // Wait, the just-inserted message is already fetched in `pastMessages`.
         // Even so, let's make sure history is passed to the chat function correctly.
 
-        const responseContent = await chat(history, studentContext);
+        const responseContent = await chat(history, studentContext, user.id);
 
         // Save assistant message
         await supabase

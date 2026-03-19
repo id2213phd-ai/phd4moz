@@ -88,7 +88,8 @@ export async function POST(request: NextRequest) {
         // 3. Process with AI
         const aiResponse = await chat(
             [{ role: 'user', content: body }],
-            context + 'Responda em Português de Moçambique. Seja conciso (max 1600 caracteres).'
+            context + 'Responda em Português de Moçambique. Seja conciso (max 1600 caracteres).',
+            userId || undefined // Pass student id for MCP tools. Use undefined if userId is null
         );
 
         // 4. Save Messages and Reward XP

@@ -314,8 +314,22 @@ CREATE TABLE micro_credentials (
     module_id UUID NOT NULL REFERENCES course_modules(id),
     credential_name TEXT NOT NULL,
     issued_at TIMESTAMPTZ DEFAULT NOW(),
-    certificate_url TEXT,
     UNIQUE(student_id, module_id)
+);
+-- =============================================
+-- AGENT JOBS (Background tasks for AI)
+-- =============================================
+CREATE TABLE agent_jobs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    task_type TEXT NOT NULL,
+    prompt_payload JSONB DEFAULT '{}',
+    status TEXT DEFAULT 'pending' CHECK (
+        status IN ('pending', 'processing', 'completed', 'failed')
+    ),
+    result JSONB,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 -- =============================================
 -- INDEXES
