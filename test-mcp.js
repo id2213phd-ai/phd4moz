@@ -1,4 +1,8 @@
-const SECRET = "phd4moz_mcp_auth_secret_2026_super_secure_key";
+const dotenv = require('dotenv');
+const path = require('path');
+dotenv.config({ path: path.resolve(__dirname, '.env.local') });
+
+const SECRET = process.env.MCP_API_SECRET;
 const URL = "http://localhost:3000/api/mcp";
 
 async function runTests() {

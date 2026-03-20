@@ -18,7 +18,7 @@ async function test() {
     console.log(`Usuário encontrado: ${userId}`);
 
     console.log("\n2. Chamando a Tool trigger_async_agent_task no MCP...");
-    const SECRET = "phd4moz_mcp_auth_secret_2026_super_secure_key";
+    const SECRET = process.env.MCP_API_SECRET;
     const res = await fetch("http://localhost:3000/api/mcp", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${SECRET}` },

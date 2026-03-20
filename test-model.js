@@ -1,4 +1,8 @@
-const apiKey = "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";
+const dotenv = require('dotenv');
+const path = require('path');
+dotenv.config({ path: path.resolve(__dirname, '.env.local') });
+
+const apiKey = process.env.OPENAI_API_KEY;
 
 async function testOpenAI() {
     try {
